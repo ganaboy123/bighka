@@ -1,0 +1,69 @@
+.home-page [data-home-project-orbit]:has(.home-project-orbit) { display: block; }
+.home-page .home-project-orbit { width: 100%; min-width: 0; }
+.home-page .project-orbit-stage { padding-block: 16px; max-width: 1040px; margin-inline: auto; isolation: isolate; }
+.home-page .home-project-orbit .orbit-item { color: #fff; text-decoration: none; }
+.home-page .home-project-orbit .orbit-item-inner { position: relative; background: var(--paper); }
+.home-page .home-project-orbit .orbit-image-label { display: none; }
+.home-page .project-orbit-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 20px;
+}
+.home-page .project-orbit-controls p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.6; }
+.home-page .project-orbit-toggle {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 13px/1.4 var(--body);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.home-page .project-orbit-toggle:disabled { opacity: .65; cursor: default; }
+.home-page .project-orbit-toggle:focus-visible,
+.home-page .orbit-project-summary:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+.home-page .orbit-project-index {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 32px;
+}
+.home-page .orbit-project-summary {
+  display: block;
+  min-width: 0;
+  padding: 18px 0 4px;
+  border-top: 1px solid var(--line);
+  color: var(--ink);
+  text-decoration: none;
+}
+.home-page .orbit-project-summary > div { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.home-page .orbit-project-summary h3 { margin: 0; font: 600 17px/1.3 var(--display); letter-spacing: -.02em; }
+.home-page .orbit-project-summary p { margin: 12px 0; font-size: 14px; line-height: 1.6; color: var(--muted); }
+.home-page .orbit-project-summary > span { display: block; color: var(--muted); font-size: 11px; line-height: 1.5; }
+@media (hover: hover) and (pointer: fine) {
+  .home-page .project-orbit-toggle:not(:disabled):hover { background: var(--ink); color: var(--paper); }
+  .home-page .orbit-project-summary:hover h3 { text-decoration: underline; text-underline-offset: 4px; }
+}
+@media (max-width: 900px) {
+  .home-page .orbit-project-index { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 680px) {
+  .home-page .project-orbit-stage { padding-block: 8px; }
+  .home-page .project-orbit-controls { align-items: flex-start; gap: 12px; margin-top: 16px; }
+  .home-page .project-orbit-controls p { max-width: 190px; font-size: 13px; }
+  .home-page .project-orbit-toggle { padding-inline: 10px; font-size: 12px; }
+  .home-page .orbit-project-index { gap: 22px 18px; margin-top: 26px; }
+  .home-page .orbit-project-summary { padding-top: 14px; }
+  .home-page .orbit-project-summary h3 { font-size: 15px; }
+  .home-page .orbit-project-summary p { font-size: 13px; margin-block: 10px; }
+  .home-page .orbit-project-summary > span { font-size: 10px; }
+}

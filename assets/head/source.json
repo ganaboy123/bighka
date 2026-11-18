@@ -1,0 +1,7 @@
+{
+  "origin": "https://images.unsplash.com/photo-1737071371043-761e02b1ef95?q=85&w=1400&auto=format&fit=crop",
+  "suppliedBy": "The user supplied this image URL in the React Bits DitherVeil reference.",
+  "processing": "Resize; remove only border-connected dark background pixels; soften the detected silhouette edge; crop to the head and neck.",
+  "width": 703,
+  "height": 1082
+}

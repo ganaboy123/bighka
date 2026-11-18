@@ -442,6 +442,7 @@ export const GridScan = ({
   scanWidth = 1,
   trail = 0.5,
   glow = 0.6,
+  scanEnabled = true,
   autoScan = true,
   interactive = true,
   clickEffect = 'ping',
@@ -481,6 +482,7 @@ export const GridScan = ({
     scanWidth: clamp(scanWidth, 0.2, 5),
     trail: clamp(trail, 0, 1),
     glow: clamp(glow, 0, 1.5),
+    scanEnabled,
     autoScan,
     interactive,
     clickEffect,
@@ -581,6 +583,7 @@ export const GridScan = ({
     };
 
     const startSweep = s => {
+      if (!s.scanEnabled) return;
       scan.dir = s.direction === 'backward' || (s.direction === 'pingpong' && scan.sweeps % 2 === 1) ? -1 : 1;
       scan.start = time;
       scan.waiting = false;
@@ -588,6 +591,11 @@ export const GridScan = ({
     };
 
     const updateScan = (s, roomDepth) => {
+      if (!s.scanEnabled) {
+        scan.alpha = 0;
+        scan.waiting = true;
+        return;
+      }
       if (introClock < 1) {
         const k = introClock;
         scan.dir = 1;
@@ -697,10 +705,10 @@ export const GridScan = ({
       gl.uniform1f(ru.uFade, s.depthFade);
       gl.uniform1f(ru.uScanZ, scan.z);
       gl.uniform1f(ru.uScanDir, scan.dir);
-      gl.uniform1f(ru.uScanAlpha, scan.alpha);
+      gl.uniform1f(ru.uScanAlpha, s.scanEnabled ? scan.alpha : 0);
       gl.uniform1f(ru.uScanWidth, 0.006 * s.scanWidth);
       gl.uniform1f(ru.uTrail, 0.04 + s.trail * 1.1);
-      gl.uniform1f(ru.uReveal, introClock < 1 ? scan.z + 0.05 : 1e4);
+      gl.uniform1f(ru.uReveal, s.scanEnabled && introClock < 1 ? scan.z + 0.05 : 1e4);
       gl.uniform1f(ru.uPoints, s.points ? 1 : 0);
       gl.uniform1f(ru.uReflect, s.reflection);
       gl.uniform1f(ru.uHaze, s.lightMode ? 0.03 : 0.05);
@@ -797,7 +805,7 @@ export const GridScan = ({
         Math.abs(eye.vx) + Math.abs(eye.vy) + Math.abs(eye.vf) > 1e-4;
       const busy =
         introClock < 1 ||
-        (!reduce && s.autoScan) ||
+        (!reduce && s.scanEnabled && s.autoScan) ||
         !scan.waiting ||
         pings.length > 0 ||
         settling ||

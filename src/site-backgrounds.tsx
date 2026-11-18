@@ -11,13 +11,14 @@ const GradientWaves = lazy(() => import('./components/GradientWaves'));
 const Galaxy = lazy(() => import('./components/Galaxy'));
 const Prism = lazy(() => import('./components/Prism'));
 const Orb = lazy(() => import('./components/Orb'));
+const HomeHead = lazy(() => import('./components/HomeHead'));
 
 interface GridProps {
   linesColor: string; scanColor: string; cells: number; depth: number;
   depthFade: number; lineThickness: number; scanDuration: number; scanDelay: number;
   scanDirection: string; scanWidth: number; trail: number; glow: number;
   shading: number; reflection: number; parallax: number; dpr: number;
-  lightMode: boolean; autoScan: boolean; interactive: boolean;
+  lightMode: boolean; scanEnabled: boolean; autoScan: boolean; interactive: boolean;
   intro: boolean; paused: boolean; enableWebcam: boolean; enableGyro: boolean;
   clickEffect: string; points: boolean;
 }
@@ -60,12 +61,14 @@ function SiteBackground({ profile }: { profile: BackgroundProfile }) {
     try { return localStorage.getItem('hka-background-paused') === 'true'; } catch { return false; }
   });
   const [navTarget, setNavTarget] = useState<HTMLElement | null>(null);
+  const [headTarget, setHeadTarget] = useState<HTMLElement | null>(null);
   const still = paused || reduced;
   const accent = light ? profile.light : profile.dark;
   const secondary = light ? profile.secondaryLight : profile.secondary;
 
   useEffect(() => {
     setNavTarget(document.querySelector<HTMLElement>('.main-nav'));
+    setHeadTarget(document.querySelector<HTMLElement>('[data-home-head]'));
     document.documentElement.style.setProperty('--scene-accent', accent);
     document.documentElement.style.setProperty('--scene-secondary', secondary);
     document.documentElement.style.setProperty('--case-accent', accent);
@@ -85,13 +88,14 @@ function SiteBackground({ profile }: { profile: BackgroundProfile }) {
           scanDuration={profile.duration} scanDelay={1.25} scanDirection={profile.direction}
           scanWidth={1.7} trail={0.6} glow={mobile ? 0.35 : 0.45}
           shading={0.6} reflection={0.22} parallax={still ? 0 : 0.45}
-          dpr={mobile ? 0.85 : 0.7} lightMode={light} autoScan={!still}
+          dpr={mobile ? 0.85 : 0.7} lightMode={light} scanEnabled={false} autoScan={false}
           interactive={!still} paused={still} intro={false} points
           clickEffect={still ? 'none' : 'ping'} enableWebcam={false} enableGyro={false} />
       </div>
       {profile.effect !== 'grid' && <div className="site-background-accent site-background-layer"><Suspense fallback={null}><Accent profile={profile} light={light} still={still} mobile={mobile} /></Suspense></div>}
       <div className="site-background-readability" />
     </div>
+    {route === 'index' && headTarget && createPortal(<Suspense fallback={null}><HomeHead light={light} still={still} mobile={mobile} /></Suspense>, headTarget)}
     {navTarget && createPortal(<button className="motion-toggle" type="button" aria-label={still ? 'Resume background animation' : 'Pause background animation'} aria-pressed={paused} title={reduced ? 'Reduced motion is enabled on this device' : still ? 'Resume background animation' : 'Pause background animation'} disabled={reduced} onClick={() => setPaused(value => !value)}><Icon size={17} aria-hidden="true" /></button>, navTarget)}
   </>;
 }
