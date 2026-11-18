@@ -23,6 +23,7 @@ export interface OrbProps {
   intro?: boolean;
   opacity?: number;
   paused?: boolean;
+  lightMode?: boolean;
   dpr?: number;
   className?: string;
   style?: CSSProperties;
@@ -49,6 +50,7 @@ type Settings = {
   intro: boolean;
   opacity: number;
   paused: boolean;
+  lightMode: boolean;
   dpr?: number;
 };
 
@@ -85,6 +87,7 @@ uniform float uOrbit;
 uniform vec2 uEcho;
 uniform float uReveal;
 uniform float uOpacity;
+uniform float uLightMode;
 uniform float uTrail;
 uniform vec2 uTilt;
 out vec4 outColor;
@@ -207,7 +210,15 @@ void main() {
   vec4 col = draw(uv);
   float dither = (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
   float alpha = clamp(col.a * hit * uReveal * uOpacity + dither, 0.0, 1.0);
-  outColor = vec4(col.rgb * alpha * alpha, alpha);
+  if (uLightMode > 0.5) {
+    float peak = max(max(col.r, col.g), col.b);
+    float shade = clamp(0.5 + (col.r - col.b) / max(peak, 0.0001), 0.0, 1.0);
+    vec3 ink = mix(uColor1, uColor2, shade);
+    float coverage = clamp(alpha * 1.3, 0.0, 1.0);
+    outColor = vec4(ink * coverage, coverage);
+  } else {
+    outColor = vec4(col.rgb * alpha * alpha, alpha);
+  }
 }`;
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -267,6 +278,7 @@ const Orb = ({
   intro = true,
   opacity = 1,
   paused = false,
+  lightMode = false,
   dpr,
   className = '',
   style
@@ -296,6 +308,7 @@ const Orb = ({
     intro,
     opacity: clamp(opacity, 0, 1),
     paused,
+    lightMode,
     dpr
   };
   const settingsRef = useRef(settings);
@@ -436,6 +449,7 @@ const Orb = ({
         Math.min(1, reveal / 0.55) * Math.min(1, reveal / 0.55) * (3 - 2 * Math.min(1, reveal / 0.55))
       );
       gl.uniform1f(u.uOpacity, s.opacity);
+      gl.uniform1f(u.uLightMode, s.lightMode ? 1 : 0);
       gl.uniform1f(u.uTrail, s.trail);
       gl.uniform2f(u.uTilt, (-s.tiltX * Math.PI) / 180, (s.tiltY * Math.PI) / 180);
       gl.drawArrays(gl.TRIANGLES, 0, 3);

@@ -39,8 +39,17 @@ for (const [route, profile] of Object.entries(backgroundProfiles)) {
           });
       });
       for (const color of foregrounds) expect(color.ratio, `${color.element} contrast against the page surface`).toBeGreaterThanOrEqual(color.large ? 3 : 4.5);
+      const hasGrid = route === 'index';
+      const hasAccent = profile.effect !== 'grid';
+      await expect(page.locator('.site-background-grid')).toHaveCount(hasGrid ? 1 : 0);
+      await expect(page.locator('.site-background-accent')).toHaveCount(hasAccent ? 1 : 0);
+      await expect(page.locator('.topography-container')).toHaveCount(route === 'technologies' ? 1 : 0);
+      await expect(page.locator('.site-header .threads-canvas')).toHaveCount(1);
+      await expect(page.locator('.site-footer .threads-canvas')).toHaveCount(1);
+      await expect(page.locator('main .threads-container')).toHaveCount(0);
+      await expect(page.locator('.site-background-base')).toBeVisible();
       const canvases = page.locator('.site-background canvas');
-      await expect(canvases).toHaveCount(profile.effect === 'grid' ? 1 : 2);
+      await expect(canvases).toHaveCount(Number(hasGrid) + Number(hasAccent));
       await expect.poll(() => canvases.evaluateAll(elements => elements.every(element => {
         const canvas = element as HTMLCanvasElement;
         const gl = canvas.getContext('webgl2');
@@ -87,7 +96,7 @@ test('the full-screen background actually animates and can be paused', async ({ 
   await expect(canvas).toBeVisible();
   // Isolate the background pixels from the portfolio's independent hero motion.
   const sceneFrame = async () => {
-    const cover = await page.addStyleTag({ content: 'body > :not(#site-background-root) { visibility: hidden !important; }' });
+    const cover = await page.addStyleTag({ content: 'body > :not(#site-background-root), body > :not(#site-background-root) * { visibility: hidden !important; }' });
     const frame = await canvas.screenshot();
     await cover.evaluate(element => element.remove());
     return frame;
@@ -112,3 +121,60 @@ test('reduced motion keeps the full-screen 3D background visible', async ({ page
   if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Open menu', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Resume background animation', exact: true })).toBeDisabled();
 });
+
+for (const theme of ['dark', 'light']) {
+  test(`Toolkit terrain moves, pauses and respects reduced motion in ${theme}`, async ({ page }, testInfo) => {
+    // Full-screen terrain rendering takes longer in software WebGL on desktop.
+    test.setTimeout(180_000);
+    await page.addInitScript(mode => {
+      localStorage.setItem('harrison-theme-cinematic', mode);
+      localStorage.setItem('hka-background-paused', 'false');
+    }, theme);
+    await page.goto('/technologies.html', { waitUntil: 'domcontentloaded' });
+    const terrain = page.locator('.topography-container');
+    const canvas = terrain.locator('canvas');
+    await expect(terrain).toHaveAttribute('data-paused', 'false', { timeout: 30_000 });
+    await expect.poll(() => canvas.evaluate(element => {
+      const gl = (element as HTMLCanvasElement).getContext('webgl2');
+      const program = gl?.getParameter(gl.CURRENT_PROGRAM) as WebGLProgram | null;
+      return Boolean(program && gl!.getProgramParameter(program, gl!.LINK_STATUS));
+    }), { timeout: 30_000 }).toBe(true);
+
+    // Compare the full terrain buffer directly, independently of foreground UI.
+    const sceneFrame = () => canvas.evaluate(async element => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+      const canvas = element as HTMLCanvasElement;
+      const gl = canvas.getContext('webgl2')!;
+      const pixels = new Uint8Array(canvas.width * canvas.height * 4);
+      gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
+      let visiblePixels = 0;
+      for (let i = 3; i < pixels.length; i += 4) if (pixels[i] > 8) visiblePixels++;
+      const digest = await crypto.subtle.digest('SHA-256', pixels);
+      return { hash: [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, '0')).join(''), visiblePixels };
+    });
+    const first = await sceneFrame();
+    expect(first.visiblePixels).toBeGreaterThan(100);
+    await page.waitForTimeout(800);
+    expect((await sceneFrame()).hash).not.toBe(first.hash);
+    if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    await page.getByRole('button', { name: 'Pause background animation', exact: true }).click();
+    if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Close navigation', exact: true }).click();
+    await expect(terrain).toHaveAttribute('data-paused', 'true');
+    const frozen = await sceneFrame();
+    await page.waitForTimeout(500);
+    expect((await sceneFrame()).hash).toBe(frozen.hash);
+
+    if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+    await page.getByRole('button', { name: 'Resume background animation', exact: true }).click();
+    await expect(terrain).toHaveAttribute('data-paused', 'false');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(terrain).toHaveAttribute('data-paused', 'true');
+    await expect(page.getByRole('button', { name: 'Resume background animation', exact: true })).toBeDisabled();
+    if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Close navigation', exact: true }).click();
+    await expect(canvas).toBeVisible();
+    const reduced = await sceneFrame();
+    await page.waitForTimeout(500);
+    expect((await sceneFrame()).hash).toBe(reduced.hash);
+  });
+}
