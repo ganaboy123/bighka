@@ -18,7 +18,7 @@ async function openStack(page: import('@playwright/test').Page) {
   await page.locator('.home-tech-stack').scrollIntoViewIfNeeded();
 }
 
-test('confirmed skills use the perspective loop in dark and light themes', async ({ page }, info) => {
+test('blue logos disappear completely while crossing the heading in both themes', async ({ page }, info) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await openStack(page);
@@ -27,8 +27,54 @@ test('confirmed skills use the perspective loop in dark and light themes', async
   const labels = loop.locator('.logoloop__list:not([aria-hidden="true"]) .logoloop__label');
   await expect(labels).toHaveText(names);
   await expect(loop.locator('.logoloop__list[aria-hidden="true"]').first()).toBeAttached();
-  await expect.poll(() => loop.evaluate(element => getComputedStyle(element).perspective)).not.toBe('none');
-  await expect.poll(() => loop.locator('.logoloop__track').evaluate(element => getComputedStyle(element).transform)).toContain('matrix3d');
+  await expect.poll(() => loop.evaluate(element => getComputedStyle(element).perspective)).toBe('none');
+  await expect.poll(() => loop.locator('.logoloop__track').getAttribute('style')).toContain('translate3d');
+  const layers = await loop.evaluate(element => {
+    const section = element.closest('.home-tech-stack')!;
+    const heading = section.querySelector('h2')!;
+    const host = section.querySelector('[data-home-tech-stack]')!;
+    const copy = section.querySelector('.home-tech-stack-copy')!;
+    const bounds = element.getBoundingClientRect();
+    const text = heading.getBoundingClientRect();
+    const transform = new DOMMatrix(getComputedStyle(element.querySelector('.logoloop__track')!).transform);
+    return {
+      left: bounds.left, right: bounds.right, screen: innerWidth,
+      crossesHeading: bounds.top < text.bottom && bounds.bottom > text.top,
+      headingMasked: Number(getComputedStyle(host).zIndex) > Number(getComputedStyle(copy).zIndex) &&
+        getComputedStyle(section.querySelector('.home-stack-loop')!).maskImage !== 'none',
+      flat: transform.m11 === 1 && transform.m22 === 1 && transform.m33 === 1 &&
+        transform.m12 === 0 && transform.m21 === 0 && transform.m13 === 0 && transform.m23 === 0
+    };
+  });
+  expect(layers.left).toBeCloseTo(0, 0);
+  expect(layers.right).toBeCloseTo(layers.screen, 0);
+  expect(layers.crossesHeading).toBe(true);
+  expect(layers.headingMasked).toBe(true);
+  expect(layers.flat).toBe(true);
+  const colors = await loop.locator('.logoloop__list:not([aria-hidden="true"]) .logoloop__node svg')
+    .evaluateAll(icons => icons.map(icon => getComputedStyle(icon).color));
+  expect(colors).toEqual(Array(names.length).fill('rgb(88, 220, 255)'));
+  const maskCoverage = await page.locator('.home-stack-loop').evaluate(async lane => {
+    const url = (lane as HTMLElement).style.maskImage.match(/url\(["']?(.*?)["']?\)$/)![1];
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const context = canvas.getContext('2d')!;
+    context.drawImage(image, 0, 0);
+    const bounds = lane.getBoundingClientRect();
+    const heading = lane.closest('.home-tech-stack')!.querySelector('h2')!.getBoundingClientRect();
+    const scale = image.width / bounds.width;
+    const pixels = context.getImageData(Math.round((heading.left - bounds.left) * scale),
+      Math.round((heading.top - bounds.top) * scale), Math.floor(heading.width * scale),
+      Math.floor(heading.height * scale)).data;
+    let revealed = 0;
+    for (let index = 3; index < pixels.length; index += 4) if (pixels[index] > 128) revealed++;
+    return revealed / (pixels.length / 4);
+  });
+  // No part of a logo may show inside or behind any of the heading's letters.
+  expect(maskCoverage).toBe(0);
   await expect(page.getByRole('link', { name: 'Explore toolkit', exact: true })).toHaveAttribute('href', 'technologies.html');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const visible = await loop.evaluate(element => {
@@ -40,6 +86,8 @@ test('confirmed skills use the perspective loop in dark and light themes', async
   });
   expect(visible).toBeGreaterThanOrEqual(2);
   await page.getByRole('button', { name: 'Pause tech stack animation' }).click();
+  await page.mouse.move(0, 0);
+  await page.waitForTimeout(200);
   await page.locator('.home-tech-stack').screenshot({ path: path.join(captures, `${info.project.name}-dark.png`) });
   await page.locator('.theme-toggle').evaluate(element => (element as HTMLButtonElement).click());
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
@@ -51,7 +99,8 @@ test('confirmed skills use the perspective loop in dark and light themes', async
 test('the technology loop moves, pauses immediately, and resumes', async ({ page }) => {
   await openStack(page);
   const track = page.locator('.home-tech-stack .logoloop__track');
-  await expect.poll(() => track.getAttribute('style')).toContain('rotateY');
+  await expect.poll(() => track.getAttribute('style')).toContain('translate3d');
+  await expect(track).not.toHaveAttribute('style', /rotate[XY]/);
   const initial = await track.getAttribute('style');
   await expect.poll(() => track.getAttribute('style')).not.toBe(initial);
   await page.getByRole('button', { name: 'Pause tech stack animation' }).click();

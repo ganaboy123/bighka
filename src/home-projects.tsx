@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
-import HomeProjectOrbit, { type ProjectVisual } from './components/HomeProjectOrbit';
+import HomeProjectFolder, { type ProjectVisual } from './components/HomeProjectFolder';
 
-const host = document.querySelector<HTMLElement>('[data-home-project-orbit]');
+const host = document.querySelector<HTMLElement>('[data-home-project-folder]');
 if (host) {
   // The existing homepage content remains the single source for images and project details.
   const projects = Array.from(host.querySelectorAll<HTMLAnchorElement>('.home-project'))
@@ -19,5 +19,5 @@ if (host) {
         category: card.querySelector('.project-caption > span')?.textContent?.trim() || ''
       };
     }).filter((project): project is ProjectVisual => project !== null);
-  if (projects.length) createRoot(host).render(<HomeProjectOrbit projects={projects} />);
+  if (projects.length) createRoot(host).render(<HomeProjectFolder projects={projects} />);
 }

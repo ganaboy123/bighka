@@ -44,8 +44,9 @@ for (const [route, profile] of Object.entries(backgroundProfiles)) {
       await expect(page.locator('.site-background-grid')).toHaveCount(hasGrid ? 1 : 0);
       await expect(page.locator('.site-background-accent')).toHaveCount(hasAccent ? 1 : 0);
       await expect(page.locator('.topography-container')).toHaveCount(route === 'technologies' ? 1 : 0);
-      await expect(page.locator('.site-header .threads-canvas')).toHaveCount(1);
-      await expect(page.locator('.site-footer .threads-canvas')).toHaveCount(1);
+      await expect(page.locator('.site-header .card-nav')).toHaveCount(1);
+      await expect(page.locator('.site-footer .card-nav')).toHaveCount(1);
+      await expect(page.locator('.threads-canvas')).toHaveCount(0);
       await expect(page.locator('main .threads-container')).toHaveCount(0);
       await expect(page.locator('.site-background-base')).toBeVisible();
       const canvases = page.locator('.site-background canvas');
@@ -60,7 +61,9 @@ for (const [route, profile] of Object.entries(backgroundProfiles)) {
       expect(await page.locator('.site-background').evaluate(element => getComputedStyle(element).position)).toBe('fixed');
 
       if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Open menu', exact: true }).click();
-      await expect(page.getByRole('button', { name: 'Resume background animation', exact: true })).toBeEnabled();
+      const motionControl = page.getByRole('button', { name: 'Resume background animation', exact: true });
+      if (hasGrid || hasAccent) await expect(motionControl).toBeEnabled();
+      else await expect(motionControl).toHaveCount(0);
       if (testInfo.project.name === 'mobile') await page.getByRole('button', { name: 'Close navigation', exact: true }).click();
       await page.screenshot({ path: path.join(directory, `${route}-${theme}-${testInfo.project.name}.png`) });
       await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight * 0.55));

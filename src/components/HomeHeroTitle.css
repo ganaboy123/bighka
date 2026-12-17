@@ -1,0 +1,42 @@
+.home-page .home-hero [data-home-hero-title] { width: 100%; min-width: 0; }
+.home-page .hero-title-visual {
+  display: grid;
+  grid-template-rows: 1.12em 1.28em;
+  line-height: 1.04;
+  letter-spacing: -.04em;
+  width: 100%;
+}
+.home-page .hero-title-row {
+  display: flex;
+  align-items: center;
+  position: relative;
+  min-width: 0;
+}
+.home-page .hero-title-second { overflow: hidden; }
+.home-page .hero-title-state { display: inline-flex; max-width: 100%; }
+.home-page .hero-title-word-mask { overflow: hidden; padding-block: .1em; margin-block: -.1em; }
+.home-page .hero-title-visual .text-rotate { flex-wrap: nowrap; }
+.home-page .hero-title-visual .text-rotate-highlight { line-height: 1.04; }
+.home-page .hero-title-visual .text-rotate-highlight .hero-title-word-mask { padding-block: 0; margin-block: 0; }
+.home-page .hero-title-controls { display: flex; align-items: center; margin-left: auto; }
+.home-page .hero-title-toggle {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+  transition: background-color 160ms ease, color 160ms ease;
+}
+.home-page .hero-title-toggle:focus-visible { outline: 2px solid var(--violet); outline-offset: 4px; }
+@media (hover: hover) and (pointer: fine) {
+  .home-page .hero-title-toggle:hover { background: var(--ink); color: var(--paper); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .home-page .hero-title-toggle { transition: none; }
+}

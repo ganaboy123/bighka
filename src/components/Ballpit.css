@@ -1,0 +1,18 @@
+.ballpit-container {
+  pointer-events: none;
+}
+
+.ballpit-fallback {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.ballpit-fallback > span {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 30% 25%, #ffffffed, transparent 38%),
+    radial-gradient(circle at 35% 30%, var(--ball-color) 32%, color-mix(in srgb, var(--ball-color) 62%, #16346c) 80%);
+  box-shadow: 0 9px 20px #12357526;
+}

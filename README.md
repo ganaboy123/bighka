@@ -58,6 +58,10 @@ Every portfolio page loads `src/site-backgrounds.tsx`. The supplied React Bits
 GridScan creates a fixed, full-screen 3D room on the homepage. Other pages retain
 their individual GradientWaves, Galaxy, Prism, Orb, or colour-gradient background.
 Toolkit uses the supplied Topography component for moving blue contour terrain.
+Services uses the supplied Ballpit component for floating blue and white balls,
+with fewer balls on phones, readable content surfaces, and a static fallback when
+WebGL is unavailable. Its original full-page Orb ring is replaced; the other
+pages keep their own effects.
 `src/background-profiles.ts` assigns each page its palette and effect. The scenes
 also render on mobile.
 
@@ -72,10 +76,13 @@ pause preferences persist across pages. Reduced motion keeps the 3D scene
 visible with its motion paused; hidden tabs suspend rendering. GridScan's
 webcam and gyroscope features are disabled.
 
-The navigation is 16px taller, keeping its original content row above the added
-space. Navigation and footer use the supplied Threads animation, clipped to those
-areas. Both themes use the same violet (`#7c3aed`) shader colour, brightness, and
-opacity. The shared pause control and reduced-motion preference also pause Threads.
+The header and footer use React Bits CardNav with a glass surface and staggered
+fade cards. All nine destinations come from `src/navigation.ts`. Hover opens the
+cards on desktop; touch, keyboard, Escape, and outside-click controls work on
+other devices. The footer opens upward, and shorter screens can scroll the cards.
+Both menus follow the site's theme. The previous Threads canvases are removed
+from these areas; page backgrounds remain independent. CardNav uses the existing
+Lucide arrow icon library and responds to changes in reduced-motion preferences.
 
 Additional root HTML files are discovered automatically by Vite. Give a new
 page a `data-background` route on its body and a profile in

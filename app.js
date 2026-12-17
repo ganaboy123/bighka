@@ -1,6 +1,6 @@
 (() => {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const themeButtons = [...document.querySelectorAll('.theme-toggle')];
+  const themeButtons = [...document.querySelectorAll('.theme-toggle:not([data-card-theme])')];
   let savedTheme = 'dark';
   try { savedTheme = localStorage.getItem('harrison-theme-cinematic') || 'dark'; } catch {}
   const applyTheme = theme => {
@@ -18,6 +18,10 @@
   };
   applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
   themeButtons.forEach(button => button.addEventListener('click', () => applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark')));
+  document.addEventListener('portfolio-theme-request', event => {
+    const theme = event.detail?.theme;
+    if (theme === 'dark' || theme === 'light') applyTheme(theme);
+  });
 
   const preloader = document.querySelector('.site-preloader');
   if (preloader) {
@@ -136,6 +140,53 @@
     document.querySelector('.study-grid')?.classList.toggle('mobile-view', button.dataset.view === 'mobile');
   }));
 
+  // Let visitors inspect the original work without the surrounding case-study copy.
+  const caseMedia = document.querySelector('.case-study-page .case-hero-media');
+  const caseVisual = caseMedia?.querySelector('img, .study-art');
+  if (caseVisual && typeof HTMLDialogElement !== 'undefined') {
+    const isPhoto = caseVisual.tagName === 'IMG';
+    const title = document.querySelector('.case-hero h1')?.textContent.trim() || 'Case study';
+    const expand = document.createElement('button');
+    expand.type = 'button';
+    expand.className = 'case-visual-expand';
+    expand.textContent = isPhoto ? 'View full image' : 'View full screen';
+    expand.setAttribute('aria-label', `${expand.textContent}: ${title}`);
+    expand.setAttribute('aria-haspopup', 'dialog');
+    caseMedia.append(expand);
+
+    const viewer = document.createElement('dialog');
+    viewer.className = 'case-visual-viewer';
+    viewer.setAttribute('aria-label', `${title}: ${isPhoto ? 'full image' : 'interface preview'}`);
+    const toolbar = document.createElement('div');
+    toolbar.className = 'case-visual-toolbar';
+    const label = document.createElement('span');
+    label.textContent = title;
+    const close = document.createElement('button');
+    close.type = 'button';
+    close.textContent = 'Close';
+    close.setAttribute('aria-label', 'Close full-screen view');
+    toolbar.append(label, close);
+    const content = document.createElement('div');
+    content.className = 'case-visual-content';
+    viewer.append(toolbar, content);
+    document.body.append(viewer);
+
+    expand.addEventListener('click', () => {
+      const visual = caseVisual.cloneNode(true);
+      if (isPhoto) visual.removeAttribute('fetchpriority');
+      content.replaceChildren(visual);
+      viewer.showModal();
+      document.documentElement.classList.add('case-visual-open');
+      close.focus({ preventScroll: true });
+    });
+    close.addEventListener('click', () => viewer.close());
+    viewer.addEventListener('close', () => {
+      document.documentElement.classList.remove('case-visual-open');
+      content.replaceChildren();
+      expand.focus({ preventScroll: true });
+    });
+  }
+
   document.querySelectorAll('.service-item>button').forEach(button => button.addEventListener('click', () => {
     const item = button.closest('.service-item');
     const description = item.querySelector('.service-description');
@@ -178,8 +229,8 @@
     const body = `Hello Harrison,\n\n${message}\n\n— ${name}\n${email}`;
     const status = document.querySelector('#form-status');
     status.textContent = 'YOUR EMAIL APP IS OPENING WITH THE MESSAGE DRAFT…';
-    location.href = `mailto:?subject=${encodeURIComponent(subject || 'Hello Harrison')}&body=${encodeURIComponent(body)}`;
-    setTimeout(() => { status.textContent = 'DRAFT READY. CHOOSE A RECIPIENT IN YOUR EMAIL APP TO SEND.'; }, 1300);
+    location.href = `mailto:${form.dataset.recipient || ''}?subject=${encodeURIComponent(subject || 'Hello Harrison')}&body=${encodeURIComponent(body)}`;
+    setTimeout(() => { status.textContent = 'DRAFT READY. SEND IT FROM YOUR EMAIL APP.'; }, 1300);
   });
 
   if (!reduced && matchMedia('(pointer:fine)').matches) {

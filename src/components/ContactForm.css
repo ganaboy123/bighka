@@ -1,0 +1,94 @@
+.contact-page .contact-content {
+  overflow-x: clip;
+}
+
+.contact-page .contact-form {
+  min-width: 0;
+  gap: 28px;
+}
+
+.contact-page .contact-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.contact-page .contact-form label > span:first-child {
+  margin: 0;
+  font: 400 .75rem/1.5 var(--mono);
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.contact-page .contact-form .contact-field {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  text-align: left;
+}
+
+.contact-page .contact-form .star-border__light {
+  z-index: 1;
+}
+
+.contact-page .contact-form .contact-field input,
+.contact-page .contact-form .contact-field select,
+.contact-page .contact-form .contact-field textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 60px;
+  margin: 0;
+  padding: 16px 18px;
+  border: 0;
+  border-radius: inherit;
+  outline: 0;
+  background: transparent;
+  color: var(--star-border-text);
+  font: 400 1rem/1.5 var(--body);
+  box-shadow: none;
+  caret-color: var(--violet);
+}
+
+.contact-page .contact-form .contact-field input::placeholder,
+.contact-page .contact-form .contact-field textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.contact-page .contact-form .contact-field textarea {
+  min-height: 190px;
+  resize: vertical;
+}
+
+.contact-page .contact-form .contact-field:focus-within {
+  outline: 2px solid var(--violet);
+  outline-offset: 3px;
+}
+
+.contact-page .contact-form .contact-submit {
+  flex-shrink: 0;
+  min-height: 54px;
+  padding: 14px 24px;
+  background: var(--star-border-surface);
+  color: var(--star-border-text);
+  font-size: 1rem;
+}
+
+.contact-page .contact-form .contact-submit:focus-visible {
+  outline: 2px solid var(--violet);
+  outline-offset: 4px;
+}
+
+.contact-page .contact-form .form-submit-row > p {
+  max-width: 32ch;
+  margin: 0;
+  font: 400 .8rem/1.6 var(--body);
+  color: var(--muted);
+}
+
+@media (max-width: 680px) {
+  .contact-page .contact-form { gap: 24px; }
+  .contact-page .contact-form .form-row { gap: 24px; }
+}
