@@ -13,18 +13,6 @@
   height: 100%;
 }
 
-/* Hidden inline source for the far-wall Neural Echo film; pixels are sampled into the room shader. */
-.grid-scan-surface-source {
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  opacity: 0;
-  pointer-events: none;
-}
-
 .grid-scan-preview {
   position: absolute;
   right: 12px;
