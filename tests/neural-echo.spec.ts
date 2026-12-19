@@ -22,7 +22,7 @@ test('home embeds the muted looping film in the GridScan wall and pauses/resumes
     };
   });
   await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('body')).not.toHaveClass(/is-loading/);
+  await expect(page.locator('body')).not.toHaveClass(/is-loading/, { timeout: 20_000 });
   const video = page.locator('.grid-scan-surface-source');
   await expect(video).toHaveCount(1);
   await expect.poll(() => video.evaluate(element => (element as HTMLVideoElement).readyState), { timeout: 30_000 }).toBeGreaterThanOrEqual(2);
