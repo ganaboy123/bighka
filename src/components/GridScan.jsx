@@ -8,6 +8,7 @@ const MAX_PINGS = 4;
 const PING_LIFE = 2.4;
 const INTRO_SECONDS = 2.2;
 const EYE_DISTANCE = 1.25;
+const MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 const FACE_API_URL = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';
 const MODELS_URL = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@0.22.2/weights';
 const STYLES = { solid: 0, dashed: 1, dotted: 2 };
@@ -50,6 +51,9 @@ uniform vec4 uPing[4];
 uniform float uPingAlpha[4];
 uniform vec4 uHover;
 uniform float uTime;
+uniform sampler2D uSurface;
+uniform float uSurfaceOn;
+uniform float uSurfaceAspect;
 in vec2 vUv;
 layout(location = 0) out vec4 outColor;
 layout(location = 1) out vec4 outGlow;
@@ -191,6 +195,40 @@ void paint(inout vec4 color, inout float energy, Light l, float gain, float lift
   energy += laser * 0.9 + lit * 0.5;
 }
 
+float surfaceBox(vec2 p, vec2 halfSize, float radius) {
+  vec2 q = abs(p) - halfSize + radius;
+  return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+}
+
+// A framed, recessed screen set into the far wall of the room. It is ray-cast with the
+// wall itself, so it inherits the room's perspective, grid lines, pings and reflections.
+void echo(inout vec4 color, inout float energy, vec3 h, int face, float aa, float weight) {
+  if (uSurfaceOn < 0.5 || face != 2 || weight <= 0.0) return;
+  vec2 halfSize = vec2(0.5 * uAspect, 0.5) * 0.84;
+  float d = surfaceBox(h.xy, halfSize, 0.03);
+  float mask = 1.0 - smoothstep(-aa, aa, d);
+  if (mask <= 0.0) return;
+  float edge = -d;
+  vec2 puv = clamp(h.xy / halfSize * 0.5 + 0.5, 0.0, 1.0);
+  vec2 vuv = vec2(puv.x, 1.0 - puv.y);
+  float panelAspect = halfSize.x / halfSize.y;
+  vec2 fit = panelAspect > uSurfaceAspect
+    ? vec2(1.0, uSurfaceAspect / panelAspect)
+    : vec2(panelAspect / uSurfaceAspect, 1.0);
+  vuv = clamp((vuv - 0.5) * fit + 0.5, 0.0, 1.0);
+  vec3 shot = texture(uSurface, vuv).rgb;
+  float inner = smoothstep(0.0, 0.1, edge);
+  shot *= mix(0.4, 1.0, inner);
+  float sheen = smoothstep(0.3, 1.15, puv.y * 0.9 + puv.x * 0.22) * 0.035;
+  shot += vec3(0.5, 0.68, 1.0) * sheen;
+  float alpha = mask * weight;
+  float rim = mask * (1.0 - smoothstep(0.0, 0.02, edge));
+  over(color, shot, alpha * 0.96);
+  over(color, mix(uScanColor, vec3(1.0), 0.3), rim * 0.5 * weight);
+  float lum = dot(shot, vec3(0.2126, 0.7152, 0.0722));
+  energy += alpha * (lum * 0.4 + rim * 0.3);
+}
+
 void main() {
   vec3 p = vec3((vUv.x - 0.5) * uAspect, vUv.y - 0.5, 0.0);
   vec3 d = p - uEye;
@@ -227,6 +265,10 @@ void main() {
     over(color, uScanColor, glowSpill * uShade * occlusion * 0.35);
   }
 
+  // One screen pixel measured on the far wall (the wall sits uDepth in front of the eye).
+  float echoAA = max(fwidth(p.x), fwidth(p.y)) * (uDepth - uEye.z) / -uEye.z * 1.1;
+  echo(color, energy, h, face, echoAA, 1.0);
+
   if (face == 1 && plane < 0.0 && uReflect > 0.0) {
     vec3 mirror = vec3(uEye.x, -1.0 - uEye.y, uEye.z);
     vec3 r = h - mirror;
@@ -245,6 +287,7 @@ void main() {
     float gain = (0.3 + 0.7 * grazing * grazing * grazing * grazing) * uReflect * exp(-travel * 1.1) * (uLight > 0.5 ? 0.6 : 1.0);
     float reflected = 0.0;
     paint(color, reflected, m, gain, 0.0, 0.0);
+    echo(color, reflected, h2, face2, echoAA, clamp(gain, 0.0, 1.0));
     energy += reflected * 0.6;
   }
 
@@ -453,6 +496,7 @@ export const GridScan = ({
   paused = false,
   intro = true,
   lightMode = false,
+  surfaceVideo = null,
   dpr,
   className = '',
   style,
@@ -461,9 +505,12 @@ export const GridScan = ({
   const containerRef = useRef(null);
   const canvasRef = useRef(null);
   const videoRef = useRef(null);
+  const surfaceVideoRef = useRef(null);
+  const surfaceRef = useRef(null);
   const wakeRef = useRef(null);
   const headRef = useRef(null);
   const [status, setStatus] = useState('loading');
+  const [reducedMotion, setReducedMotion] = useState(() => window.matchMedia?.(MOTION_QUERY).matches ?? false);
   const settings = {
     linesColor: linesColor ?? (lightMode ? '#d4d4d8' : '#4d4757'),
     scanColor: scanColor ?? (lightMode ? '#0284c7' : '#7dd3fc'),
@@ -494,6 +541,14 @@ export const GridScan = ({
   };
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+
+  useEffect(() => {
+    const media = window.matchMedia?.(MOTION_QUERY);
+    if (!media?.addEventListener) return undefined;
+    const update = () => setReducedMotion(media.matches);
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     const container = containerRef.current;
@@ -540,7 +595,7 @@ export const GridScan = ({
       return rgb;
     };
 
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    const reduce = window.matchMedia?.(MOTION_QUERY).matches ?? false;
     const view = { width: 1, height: 1, ratio: 1 };
     const eye = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0, f: EYE_DISTANCE, vf: 0, tf: EYE_DISTANCE };
     const pointer = { x: 0, y: 0, inside: false };
@@ -557,6 +612,7 @@ export const GridScan = ({
     let last = 0;
     let visible = true;
     let leaveTimer = 0;
+    let surface = null;
 
     const roomSize = () => {
       const s = settingsRef.current;
@@ -718,6 +774,16 @@ export const GridScan = ({
       gl.uniform1fv(ru.uPingAlpha, pingAlpha);
       gl.uniform4f(ru.uHover, hover.x, hover.y, hover.z, hover.strength);
       gl.uniform1f(ru.uTime, time);
+      if (surface?.ready) {
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, surface.texture);
+        gl.uniform1i(ru.uSurface, 2);
+        gl.uniform1f(ru.uSurfaceOn, 1);
+        gl.uniform1f(ru.uSurfaceAspect, surface.aspect);
+        gl.activeTexture(gl.TEXTURE0);
+      } else {
+        gl.uniform1f(ru.uSurfaceOn, 0);
+      }
       gl.drawArrays(gl.TRIANGLES, 0, 3);
 
       const glowing = s.glow > 0;
@@ -798,11 +864,13 @@ export const GridScan = ({
         pingAlpha[i] = Math.min(1, ping.age / 0.05) * (1 - k) * (1 - k);
       }
 
+      if (surface?.upload) surface.upload(false);
       draw();
 
       const settling =
         Math.abs(eye.tx - eye.x) + Math.abs(eye.ty - eye.y) + Math.abs(eye.tf - eye.f) > 1e-4 ||
         Math.abs(eye.vx) + Math.abs(eye.vy) + Math.abs(eye.vf) > 1e-4;
+      const surfacePlaying = Boolean(surface?.video && !surface.blocked && !surface.video.paused && !surface.video.ended);
       const busy =
         introClock < 1 ||
         (!reduce && s.scanEnabled && s.autoScan) ||
@@ -811,7 +879,8 @@ export const GridScan = ({
         settling ||
         hover.strength > 0.002 ||
         (!reduce && s.parallax > 0 && !look.held) ||
-        (s.points && !reduce && scan.alpha > 0);
+        (s.points && !reduce && scan.alpha > 0) ||
+        surfacePlaying;
       if (busy) raf = requestAnimationFrame(frame);
       else last = 0;
     };
@@ -889,6 +958,7 @@ export const GridScan = ({
 
     const onVisibility = () => {
       last = 0;
+      surface?.sync?.();
       wake();
     };
 
@@ -900,6 +970,7 @@ export const GridScan = ({
         last = 0;
         wake();
       }
+      surface?.sync?.();
     });
     intersection.observe(container);
     window.addEventListener('pointermove', onPointerMove, { passive: true });
@@ -922,6 +993,141 @@ export const GridScan = ({
         wake();
       }
     };
+    const setupSurface = () => {
+      if (!surfaceVideo) return;
+      const texture = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, texture);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([4, 6, 22, 255]));
+      gl.bindTexture(gl.TEXTURE_2D, null);
+
+      const state = {
+        texture,
+        aspect: surfaceVideo.aspect || 16 / 9,
+        ready: false,
+        usingVideo: false,
+        blocked: false,
+        disposed: false,
+        video: null,
+        poster: new Image(),
+        upload: null,
+        sync: null,
+        cleanup: null
+      };
+      surface = state;
+
+      const showPoster = () => {
+        const poster = state.poster;
+        if (state.disposed || state.usingVideo || !poster?.complete || !poster.naturalWidth) return;
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, poster);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        state.ready = true;
+        state.usingVideo = false;
+        wake();
+      };
+      state.poster.decoding = 'async';
+      state.poster.onload = showPoster;
+      state.poster.onerror = () => { state.poster = null; };
+      state.poster.src = surfaceVideo.poster;
+      if (state.poster.complete) showPoster();
+
+      // Reduced motion keeps the wall on its static poster; the video is never fetched or played.
+      if (reduce) return;
+      const video = surfaceVideoRef.current;
+      if (!video) return;
+      state.video = video;
+      video.defaultMuted = true;
+      video.muted = true;
+      video.playsInline = true;
+      video.loop = true;
+
+      let uploadedAt = -1;
+      const uploadFrame = force => {
+        if (state.disposed || state.blocked || video.readyState < 2 || !video.videoWidth) return false;
+        if (!force && video.currentTime === uploadedAt) return true;
+        uploadedAt = video.currentTime;
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        gl.bindTexture(gl.TEXTURE_2D, null);
+        state.ready = true;
+        state.usingVideo = true;
+        return true;
+      };
+
+      const held = () => state.disposed || state.blocked || settingsRef.current.paused || !visible || document.hidden;
+
+      const fallback = () => {
+        if (state.disposed || state.blocked) return;
+        state.blocked = true;
+        state.usingVideo = false;
+        try { video.pause(); } catch { /* Noop */ }
+        showPoster();
+        wake();
+      };
+
+      const play = () => {
+        if (held() || !video.paused || video.readyState < 2) return;
+        const started = video.play();
+        if (started?.catch) started.catch(error => { if (error?.name !== 'AbortError') fallback(); });
+      };
+
+      const onReady = () => {
+        if (state.disposed) return;
+        uploadFrame(true);
+        play();
+        wake();
+      };
+      const onPlaying = () => {
+        if (state.disposed) return;
+        uploadFrame(true);
+        wake();
+      };
+      const onError = event => {
+        if (event.target === video || video.networkState === 3) fallback();
+      };
+
+      video.addEventListener('loadeddata', onReady);
+      video.addEventListener('canplay', onReady);
+      video.addEventListener('playing', onPlaying);
+      video.addEventListener('error', onError, true);
+
+      state.upload = uploadFrame;
+      state.sync = () => {
+        if (state.disposed || state.blocked) return;
+        if (held()) {
+          if (!video.paused) video.pause();
+          return;
+        }
+        if (video.readyState >= 2) {
+          uploadFrame(true);
+          play();
+        }
+      };
+      state.cleanup = () => {
+        video.removeEventListener('loadeddata', onReady);
+        video.removeEventListener('canplay', onReady);
+        video.removeEventListener('playing', onPlaying);
+        video.removeEventListener('error', onError, true);
+        if (state.poster) { state.poster.onload = null; state.poster.onerror = null; }
+        state.video = null;
+        state.poster = null;
+        try {
+          video.pause();
+          video.removeAttribute('poster');
+          while (video.firstChild) video.removeChild(video.firstChild);
+          video.load();
+        } catch { /* Noop */ }
+      };
+
+      if (video.readyState >= 2) onReady();
+      else if (video.error) fallback();
+    };
+    setupSurface();
+    surfaceRef.current = surface;
     resize();
     wakeRef.current = wake;
 
@@ -929,6 +1135,13 @@ export const GridScan = ({
       cancelAnimationFrame(raf);
       window.clearTimeout(leaveTimer);
       wakeRef.current = null;
+      surfaceRef.current = null;
+      if (surface) {
+        surface.disposed = true;
+        surface.cleanup?.();
+        gl.deleteTexture(surface.texture);
+        surface = null;
+      }
       headRef.current = null;
       resizeObserver.disconnect();
       intersection.disconnect();
@@ -947,6 +1160,7 @@ export const GridScan = ({
   }, []);
 
   useEffect(() => {
+    surfaceRef.current?.sync?.();
     wakeRef.current?.();
   });
 
@@ -1035,6 +1249,13 @@ export const GridScan = ({
   return (
     <div ref={containerRef} className={cn('grid-scan', className)} style={style} {...rest}>
       <canvas ref={canvasRef} className="grid-scan-canvas" aria-hidden="true" />
+      {surfaceVideo && !reducedMotion && (
+        <video ref={surfaceVideoRef} className="grid-scan-surface-source" muted loop playsInline preload="auto"
+          poster={surfaceVideo.poster} aria-hidden="true" tabIndex={-1} disablePictureInPicture>
+          <source src={surfaceVideo.webm} type="video/webm" />
+          <source src={surfaceVideo.mp4} type="video/mp4" />
+        </video>
+      )}
       {enableWebcam && (
         <div className={showPreview ? 'grid-scan-preview' : 'grid-scan-hidden'}>
           <video ref={videoRef} className="grid-scan-video" muted playsInline />

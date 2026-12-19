@@ -28,10 +28,18 @@ interface GridProps {
   lightMode: boolean; scanEnabled: boolean; autoScan: boolean; interactive: boolean;
   intro: boolean; paused: boolean; enableWebcam: boolean; enableGyro: boolean;
   clickEffect: string; points: boolean;
+  surfaceVideo?: { webm: string; mp4: string; poster: string; aspect?: number } | null;
 }
 const GridScan = GridScanSource as unknown as ComponentType<GridProps>;
 const motionQuery = '(prefers-reduced-motion: reduce)';
 const mobileQuery = '(max-width: 680px)';
+// Homepage-only film embedded in the far wall of the GridScan room.
+const neuralEchoSurface = {
+  webm: '/assets/neural-echo/neural-echo.webm',
+  mp4: '/assets/neural-echo/neural-echo.mp4',
+  poster: '/assets/neural-echo/neural-echo-poster.jpg',
+  aspect: 16 / 9
+};
 
 function mediaSubscription(query: string, callback: () => void) {
   const media = window.matchMedia(query);
@@ -114,7 +122,8 @@ function SiteBackground({ profile }: { profile: BackgroundProfile }) {
           shading={0.7} reflection={1} parallax={still ? 0 : 2}
           dpr={1} lightMode={light} scanEnabled={false} autoScan={false}
           interactive={!still} paused={still} intro={false} points
-          clickEffect={still ? 'none' : 'ping'} enableWebcam={false} enableGyro={false} />
+          clickEffect={still ? 'none' : 'ping'} enableWebcam={false} enableGyro={false}
+          surfaceVideo={neuralEchoSurface} />
       </div>}
       {profile.effect !== 'grid' && <div className="site-background-accent site-background-layer"><Suspense fallback={null}><Accent profile={profile} light={light} still={still} mobile={mobile} /></Suspense></div>}
       <div className="site-background-readability" />
